@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数字人自动播报 PPT Demo</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- 可选：引入 Tesseract.js 做前端 OCR（也可换成你自己的后端 OCR 接口） -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- 引入 PDF.js 用于 PDF 文本解析 -->
+  <!-- 使用多个 CDN 备用，提高可用性 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" 
+          onerror="console.error('PDF.js CDN 1 加载失败');"
+          onload="console.log('PDF.js 库加载成功');"></script>
+  <!-- 备用 CDN -->
+  <script>
+    // 如果第一个 CDN 失败，尝试备用 CDN
+    if (typeof pdfjsLib === 'undefined') {
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js';
+      script.onload = function() {
+        console.log('PDF.js 从备用 CDN 加载成功');
+      };
+      script.onerror = function() {
+        console.error('所有 PDF.js CDN 都加载失败');
+      };
+      document.head.appendChild(script);
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-dot"></div>
+        <div class="logo-text">
+          <span class="logo-title">dHuman</span>
+          <span class="logo-subtitle">数字人自动播报系统</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-reset" class="ghost-button" type="button">重置会话</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- 左侧：上传与配置 -->
+      <section class="panel panel-left">
+        <h2 class="panel-title">1. 上传与配置</h2>
+
+        <div class="card upload-card">
+          <h3 class="card-title">PDF 文件上传</h3>
+          <p class="card-desc">
+            上传 PDF 文件，系统将自动提取文本内容并进行处理。
+          </p>
+          <div class="upload-area" id="pdf-drop-area">
+            <input
+              id="pdf-input"
+              type="file"
+              accept=".pdf"
+            />
+            <label for="pdf-input" class="upload-label">
+              <span class="upload-icon">📑</span>
+              <span>点击或拖拽 PDF 文件到此处</span>
+              <span class="upload-hint">支持提取 PDF 中的文本内容</span>
+            </label>
+          </div>
+          <div class="upload-status" id="pdf-status"></div>
+          <div class="upload-info" id="pdf-info"></div>
+        </div>
+
+        <div class="card upload-card">
+          <h3 class="card-title">数字人形象</h3>
+          <p class="card-desc">
+            上传一张半身或胸像照片，系统将以此作为数字人的基础形象。
+          </p>
+          <div class="upload-area" id="avatar-drop-area">
+            <input
+              id="avatar-input"
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp"
+            />
+            <label for="avatar-input" class="upload-label">
+              <span class="upload-icon">🧑‍💼</span>
+              <span>点击或拖拽个人形象图片到此处</span>
+              <span class="upload-hint">背景干净、光线均匀的人像效果最佳</span>
+            </label>
+          </div>
+          <div class="upload-status" id="avatar-status"></div>
+          <div class="upload-info" id="avatar-info"></div>
+        </div>
+
+        <div class="card config-card">
+          <h3 class="card-title">API 配置</h3>
+          <div class="form-group">
+            <label for="api-token">API Token</label>
+            <input
+              id="api-token"
+              type="password"
+              placeholder="请输入 API Token"
+            />
+          </div>
+          <div class="form-group">
+            <label for="api-url">API 后端 URL</label>
+            <input
+              id="api-url"
+              type="text"
+              placeholder="请输入 API 后端 URL"
+              value="https://ark.cn-beijing.volces.com/api/v3/responses"
+            />
+          </div>
+          <div class="form-group">
+            <label for="tone-select">讲解语气</label>
+            <select id="tone-select">
+              <option value="neutral">中性专业</option>
+              <option value="friendly">亲切自然</option>
+              <option value="energetic">活泼有感染力</option>
+              <option value="calm">沉稳舒缓</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 中间：处理进度与文本预览 -->
+      <section class="panel panel-middle">
+        <h2 class="panel-title">2. 处理流程与结果</h2>
+
+        <div class="card progress-card">
+          <div class="progress-header">
+            <span>处理流程</span>
+            <span id="progress-status-label" class="status-label status-idle">待开始</span>
+          </div>
+
+          <div class="progress-steps">
+            <div class="progress-step" data-step="pdf-extract">
+              <div class="step-icon">①</div>
+              <div class="step-content">
+                <div class="step-title">PDF 文本识别</div>
+                <div class="step-desc">提取 PDF 文件中的文本内容。</div>
+                <div class="step-status" id="step-status-pdf">等待中...</div>
+              </div>
+            </div>
+            <div class="progress-step" data-step="summary">
+              <div class="step-icon">②</div>
+              <div class="step-content">
+                <div class="step-title">文本总结</div>
+                <div class="step-desc">将文本内容总结为适合演讲的格式。</div>
+                <div class="step-status" id="step-status-summary">等待中...</div>
+              </div>
+            </div>
+            <div class="progress-step" data-step="audio">
+              <div class="step-icon">③</div>
+              <div class="step-content">
+                <div class="step-title">音频合成</div>
+                <div class="step-desc">将总结后的文本转换为语音。</div>
+                <div class="step-status" id="step-status-audio">等待中...</div>
+              </div>
+            </div>
+            <div class="progress-step" data-step="video">
+              <div class="step-icon">④</div>
+              <div class="step-content">
+                <div class="step-title">视频合成</div>
+                <div class="step-desc">将音频与数字人形象合成为视频。</div>
+                <div class="step-status" id="step-status-video">等待中...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="progress-bar">
+            <div class="progress-bar-inner" id="main-progress-bar"></div>
+          </div>
+        </div>
+
+        <div class="card script-card">
+          <div class="script-header">
+            <span class="card-title">处理结果</span>
+            <button id="btn-start-process" class="primary-button small" type="button" disabled>
+              开始处理
+            </button>
+          </div>
+
+          <div class="script-layout">
+            <section class="script-editor">
+              <div class="form-group">
+                <label for="extracted-text">提取的文本</label>
+                <textarea
+                  id="extracted-text"
+                  class="pdf-textarea"
+                  placeholder="PDF 文本识别结果将显示在这里..."
+                  rows="6"
+                  readonly
+                ></textarea>
+              </div>
+              
+              <div class="form-group" style="margin-top: 16px;">
+                <label for="summary-text">总结后的文本（流式输出）</label>
+                <textarea
+                  id="summary-text"
+                  class="pdf-textarea"
+                  placeholder="文本总结结果将以流式方式显示在这里..."
+                  rows="8"
+                  readonly
+                ></textarea>
+              </div>
+
+              <div class="script-footer" style="margin-top: 16px; justify-content: flex-end;">
+                <button id="btn-generate-video" class="primary-button" type="button" disabled>
+                  合成视频
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧：数字人 & 视频预览 -->
+      <section class="panel panel-right">
+        <h2 class="panel-title">3. 数字人形象与视频预览</h2>
+
+        <div class="card avatar-card">
+          <div class="avatar-stage">
+            <div class="avatar-bg"></div>
+            <div class="avatar-figure" id="avatar-figure">
+              <div class="avatar-photo-wrapper">
+                <img id="avatar-photo" alt="数字人形象预览" />
+              </div>
+              <div class="avatar-face-overlay">
+                <div class="avatar-eye left"></div>
+                <div class="avatar-eye right"></div>
+                <div class="avatar-mouth" id="avatar-mouth"></div>
+              </div>
+            </div>
+          </div>
+          <p class="small-hint">
+            当前为前端模拟的 2D 数字人效果。可以在此基础上替换为你自研或第三方的 3D 数字人渲染组件。
+          </p>
+        </div>
+
+        <div class="card preview-card">
+          <div class="preview-header">
+            <span class="card-title">视频预览</span>
+          </div>
+          <div class="slide-preview" id="video-preview">
+            <span class="preview-placeholder">视频合成完成后将显示在这里。</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>本 Demo 使用浏览器内置能力与占位 AI 接口实现流程演示，可按需替换为你的后端 OCR / NLP / TTS / 数字人服务。</span>
+    </footer>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
+
