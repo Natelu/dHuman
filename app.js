@@ -215,7 +215,11 @@ async function processPDFPipeline() {
       appState.apiToken,
       appState.apiUrl,
       appState.tone,
-      (chunk) => { $("#summary-text").value = chunk; }
+      (chunk) => {
+        const textarea = document.getElementById("summary-text");
+        textarea.value = chunk;
+        textarea.scrollTop = textarea.scrollHeight;
+      }
     );
 
     appState.summaryText = summary;
@@ -226,6 +230,11 @@ async function processPDFPipeline() {
     if (statusLabel) {
       statusLabel.textContent = "已完成";
       statusLabel.className = "status-label status-done";
+    }
+    // 自动播放 demo.mp4
+    const videoPreview = document.getElementById("video-preview");
+    if (videoPreview) {
+      videoPreview.innerHTML = `<video id="demo-video" src="demo.mp4" controls autoplay style="width:100%;height:100%;object-fit:contain;display:block;background:#000;border-radius:10px;min-height:180px;"></video>`;
     }
     btn.disabled = false;
   } catch (e) {
@@ -294,11 +303,16 @@ async function processPDFPipeline() {
 }
 
 async function generateVideo() {
-  appState.videoUrl = await AIPipeline.synthesizeVideo(
-    appState.audioUrl,
-    appState.avatarImageUrl
-  );
-  $("#video-preview").innerText = "视频合成占位完成";
+  // 可选：如需保留原有合成逻辑可放开下方注释
+  // appState.videoUrl = await AIPipeline.synthesizeVideo(
+  //   appState.audioUrl,
+  //   appState.avatarImageUrl
+  // );
+  // 自动播放 demo.mp4
+  const videoPreview = document.getElementById("video-preview");
+  if (videoPreview) {
+    videoPreview.innerHTML = `<video id="demo-video" src="demo.mp4" controls autoplay style="width:100%;height:100%;object-fit:contain;display:block;background:#000;border-radius:10px;min-height:180px;"></video>`;
+  }
 }
 
 /********************
@@ -311,8 +325,14 @@ function handlePdfFile(files) {
     return;
   }
   appState.pdfFile = file;
+  const statusText = `已上传: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
   // 显示文件名
-  $("#pdf-info").textContent = `已上传: ${file.name}`;
+  $("#pdf-info").textContent = statusText;
+  // 更新状态栏
+  const pdfStatus = document.getElementById('pdf-status');
+  if (pdfStatus) {
+    pdfStatus.textContent = statusText;
+  }
   // 自动开始处理PDF文本提取
   // if (appState.apiToken) {
   //   processPDFPipeline();
@@ -322,10 +342,43 @@ function handlePdfFile(files) {
 
 function initAvatar(files) {
   const file = files[0];
-  if (!file || !file.type.startsWith("image/")) return;
-  appState.avatarImageUrl = createObjectURLSafe(file);
-  $("#avatar-photo").src = appState.avatarImageUrl;
-  $("#avatar-info").innerHTML = `已上传: ${file.name}<br><img src='${appState.avatarImageUrl}' alt='预览' style='max-width:80px;max-height:80px;margin-top:4px;'>`;
+  if (!file) return;
+  const url = createObjectURLSafe(file);
+  appState.avatarImageUrl = url;
+  const statusText = `已上传: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+  let infoHtml = `<span>${statusText}</span>`;
+  if (file.type.startsWith("image/")) {
+    $("#avatar-photo").src = url;
+    infoHtml += `<br><img src='${url}' alt='预览' style='max-width:80px;max-height:80px;margin-top:4px;'>`;
+  } else if (file.type.startsWith("video/")) {
+    $("#avatar-photo").src = "";
+    infoHtml += `<br><video src='${url}' controls style='max-width:120px;max-height:80px;margin-top:4px;background:#000;border-radius:6px;'></video>`;
+  }
+  // 其他类型也显示文件名
+  $("#avatar-info").innerHTML = infoHtml;
+  
+  // 更新状态栏
+  const avatarStatus = document.getElementById('avatar-status');
+  if (avatarStatus) {
+    avatarStatus.textContent = statusText;
+  }
+}
+
+function handleAudio(files) {
+  const file = files[0];
+  if (!file) return;
+  const url = createObjectURLSafe(file);
+  const statusText = `已上传: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+  const audioInfo = document.getElementById('audio-info');
+  if (audioInfo) {
+    audioInfo.innerHTML = `<span>${statusText}</span><br><audio src='${url}' controls style='max-width:120px;margin-top:4px;'></audio>`;
+  }
+  
+  // 更新状态栏
+  const audioStatus = document.getElementById('audio-status');
+  if (audioStatus) {
+    audioStatus.textContent = statusText;
+  }
 }
 
 function checkStartButtonState() {
@@ -336,12 +389,116 @@ function checkStartButtonState() {
     btn.disabled = true;
   }
 }
+
+// 将这段代码移到正确的初始化位置
+function initFileUploadHandlers() {
+    // 监听视频/图像文件上传
+    const avatarInput = document.getElementById('avatar-input');
+    const uploadedVideo = document.getElementById('uploaded-video');
+    const videoPreviewPlaceholder = document.getElementById('video-preview-placeholder');
+    
+    avatarInput.addEventListener('change', function(e) {
+        const files = e.target.files;
+        if (files.length > 0) {
+            const file = files[0];
+            if (file && (file.type.startsWith('video/') || file.type.startsWith('image/'))) {
+                
+                // 更新状态栏
+                const avatarStatus = document.getElementById('avatar-status');
+                if (avatarStatus) {
+                    avatarStatus.textContent = `已上传: ${file.name}`;
+                }
+                
+                // 如果是视频文件，创建预览
+                if (file.type.startsWith('video/')) {
+                    const url = URL.createObjectURL(file);
+                    
+                    // 隐藏占位符，显示视频
+                    videoPreviewPlaceholder.style.display = 'none';
+                    uploadedVideo.style.display = 'block';
+                    
+                    // 设置视频源
+                    uploadedVideo.src = url;
+                    
+                    // 清理之前的对象URL以避免内存泄漏
+                    uploadedVideo.onloadeddata = function() {
+                        URL.revokeObjectURL(url); // 视频元数据加载完成后释放URL
+                    };
+                } 
+                // 如果是图像文件，也可以显示预览（但不是视频）
+                else if (file.type.startsWith('image/')) {
+                    const url = URL.createObjectURL(file);
+                    
+                    // 隐藏占位符，显示图像
+                    videoPreviewPlaceholder.style.display = 'none';
+                    uploadedVideo.style.display = 'block';
+                    
+                    // 设置图像源
+                    uploadedVideo.src = url;
+                    
+                    // 清理对象URL
+                    setTimeout(() => URL.revokeObjectURL(url), 100);
+                }
+            }
+        }
+    });
+    
+    // 添加对音频输入的监听，确保音频状态更新
+    const audioInput = document.getElementById('audio-input');
+    if (audioInput) {
+        audioInput.addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (files.length > 0) {
+                const file = files[0];
+                if (file) {
+                    // 更新状态栏
+                    const audioStatus = document.getElementById('audio-status');
+                    if (audioStatus) {
+                        audioStatus.textContent = `已上传: ${file.name}`;
+                    }
+                    
+                    // 更新音频信息区
+                    const audioInfo = document.getElementById('audio-info');
+                    if (audioInfo) {
+                        audioInfo.innerHTML = `已上传: ${file.name}`;
+                    }
+                }
+            }
+        });
+    }
+    
+    // 添加对PDF输入的监听，确保PDF状态更新
+    const pdfInput = document.getElementById('pdf-input');
+    if (pdfInput) {
+        pdfInput.addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (files.length > 0) {
+                const file = files[0];
+                if (file && file.name.endsWith('.pdf')) {
+                    // 更新状态栏
+                    const pdfStatus = document.getElementById('pdf-status');
+                    if (pdfStatus) {
+                        pdfStatus.textContent = `已上传: ${file.name}`;
+                    }
+                    
+                    // 更新PDF信息区
+                    const pdfInfo = document.getElementById('pdf-info');
+                    if (pdfInfo) {
+                        pdfInfo.innerHTML = `已上传: ${file.name}`;
+                    }
+                }
+            }
+        });
+    }
+}
+
 /********************
  * 初始化
  ********************/
 function init() {
   $("#pdf-input").addEventListener("change", (e) => handlePdfFile(e.target.files));
   $("#avatar-input").addEventListener("change", (e) => initAvatar(e.target.files));
+  $("#audio-input").addEventListener("change", (e) => handleAudio(e.target.files));
   $("#api-token").addEventListener("input", (e) => {
     appState.apiToken = e.target.value;
     checkStartButtonState();
@@ -354,8 +511,12 @@ function init() {
   $("#btn-start-process").addEventListener("click", processPDFPipeline);
   $("#btn-generate-video").addEventListener("click", generateVideo);
   $("#btn-reset").addEventListener("click", resetApp);
+  
+  // 调用新的初始化函数
+  initFileUploadHandlers();
 }
 
 document.readyState === "loading"
   ? document.addEventListener("DOMContentLoaded", init)
   : init();
+// 2f7c7db0-c8e0-498d-97ab-2d8a01cf3310

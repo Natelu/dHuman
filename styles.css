@@ -1,3 +1,14 @@
+/* 设置已上传文件名为白色 */
+.upload-info,
+.upload-info b,
+.upload-info span,
+.upload-info a {
+  color: #fff !important;
+}
+/* 设置上传信息字体为白色 */
+.upload-info {
+  color: #fff;
+}
 *,
 *::before,
 *::after {
@@ -15,15 +26,9 @@ body {
   background: radial-gradient(circle at top left, #0f172a, #020617 40%, #020617);
 }
 
-body {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-}
+
 
 .app-shell {
-  display: flex;
-  flex-direction: column;
   width: 100%;
   max-width: 1440px;
   margin: 16px;
@@ -871,7 +876,7 @@ button {
   border: 1px solid rgba(148, 163, 184, 0.6);
   background: radial-gradient(circle at top, #1f2937, #020617);
   flex: 1;
-  min-height: 0;
+  min-height: 240px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -895,6 +900,14 @@ button {
   border-top: 1px solid rgba(148, 163, 184, 0.25);
   font-size: 11px;
   color: #9ca3af;
+}
+
+/* 添加视频预览样式 */
+#uploaded-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
 }
 
 /* 响应式 */
