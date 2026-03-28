@@ -110,6 +110,16 @@
           </div>
           <div class="upload-status" id="audio-status"></div>
           <div class="upload-info" id="audio-info"></div>
+
+          <div class="form-group" style="margin-top: 16px;">
+            <label for="audio-text">对应的文本内容</label>
+            <textarea
+              id="audio-text"
+              class="pdf-textarea"
+              placeholder="请输入音频对应的文本内容..."
+              rows="4"
+            ></textarea>
+          </div>
         </div>
 
         <div class="card config-card">
@@ -120,6 +130,7 @@
               id="api-token"
               type="password"
               placeholder="请输入 API Token"
+              value="2f7c7db0-c8e0-498d-97ab-2d8a01cf3310"
             />
           </div>
           <div class="form-group">
@@ -244,17 +255,13 @@
             <div class="avatar-bg"></div>
             <div class="avatar-figure" id="avatar-figure">
               <div class="avatar-photo-wrapper">
-                <img id="avatar-photo" alt="数字人形象预览" />
+                <!-- <img id="avatar-photo" alt="数字人形象预览" /> -->
               </div>
-              <div class="avatar-face-overlay">
-                <div class="avatar-eye left"></div>
-                <div class="avatar-eye right"></div>
-                <div class="avatar-mouth" id="avatar-mouth"></div>
-              </div>
+            
             </div>
           </div>
           <p class="small-hint">
-            当前为前端模拟的 2D 数字人效果。可以在此基础上替换为你自研或第三方的 3D 数字人渲染组件。
+            素材预览
           </p>
         </div>
 
@@ -276,6 +283,16 @@
   </div> -->
 
   <script src="./app.js"></script>
+  <!-- 生成状态浮层 -->
+  <div id="generation-overlay" class="generation-overlay" style="display:none;">
+    <div class="generation-overlay-box">
+      <div class="generation-overlay-header">
+        <span>合成状态</span>
+        <button id="generation-overlay-close" class="ghost-button small">关闭</button>
+      </div>
+      <div id="generation-overlay-content" class="generation-overlay-content" aria-live="polite"></div>
+    </div>
+  </div>
 </body>
 </html>
 
